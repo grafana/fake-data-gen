@@ -15,7 +15,7 @@ Node code is **not deleted until every backend is ported**.
 |---|---|---|
 | Foundation | clock, walk, dataset (embed), jsnum, netdefault | done |
 | A | graphite (import + live, 0.9 / 1.1) | done: import is byte-identical to Node (golden), live covered by unit tests |
-| A | prometheus, influxdb 1.x, opentsdb, grafanaLive, elasticsearch 2/6/7 | pending |
+| A | prometheus, influxdb 1.x, opentsdb, grafanaLive, elasticsearch 2/6/7 | done (unit tests; ES also checked against captured Node requests) |
 | A | `main.go` (flags + FD_* env, start.sh equivalent), `Dockerfile.go`, amd64+arm64 build | pending |
 | B | mysql / postgres / mssql, newrelic, vertica, influxdb08, kairosdb (new) | pending, only after A verified |
 | Final | swap Dockerfile, delete Node code, README | pending, only when everything is ported |
@@ -36,6 +36,9 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
 - 2026-12-23 10:19 golden harness (Node + `node -r` clock/RNG shim, TCP sink) captured `--import --days 1` for graphite 0.9 and 1.1
   (77,160 lines each); Go `Import` matches both **byte for byte** (`internal/graphite/golden_test.go`, goldens gzipped in `testdata/`).
   Golden budget used: ~5 of 40 minutes.
+- 2026-12-23 10:22 commits: influx (line protocol + setup + walk + logs), opentsdb, prom (own /metrics exposition), grafanaLive.
+- 2026-12-23 10:24 elasticsearch 2/6/7 ported. Captured the real Node requests (stub server + clock shim) for all three versions;
+  the Go templates are deep-equal to Node's and the 12 metric documents per tick have identical shapes (`internal/elastic/golden_test.go`).
 
 ## Findings and edits to the plan
 
@@ -54,3 +57,12 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
 4. **2026-12-23 ~10:03, `--kairosdb` has no implementation in Node** (`live_kairosdb` is undefined). Will be written new, last.
 5. Tooling: `faketime` is not installed; Node's clock is pinned with a `node -r` shim instead. Node deps are installed in a
    scratch copy outside the repo.
+6. 2026-12-23 10:22, **grafanaLive sends null values in Node**: `randomWalk('payments')` is called without start/variation, so the value is
+   `undefined + NaN = NaN`, serialised as `null`. Kept byte-compatible (test pins the JSON). Also hard-wired to `http://localhost`.
+   Flag for the user: probably a bug worth fixing deliberately later.
+7. 2026-12-23 10:22, **opentsdb ignores `--port`** in Node (always 4242). Kept.
+8. 2026-12-23 10:24, deliberate robustness changes (failure paths only): influx waits for `/ping` before setup; elasticsearch retries
+   connection + template creation every 3 s instead of stopping forever after a failed template PUT; graphite waits for the TCP port
+   before importing. Happy paths unchanged.
+9. 2026-12-23 10:24, the elasticsearch 6/7 templates use the legacy `"template"` key exactly like Node. Elasticsearch 7+ may reject that in
+   favour of `index_patterns`; not verified against a real cluster yet (smoke test pending).
