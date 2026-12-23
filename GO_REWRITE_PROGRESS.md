@@ -16,7 +16,7 @@ Node code is **not deleted until every backend is ported**.
 | Foundation | clock, walk, dataset (embed), jsnum, netdefault | done |
 | A | graphite (import + live, 0.9 / 1.1) | done: import is byte-identical to Node (golden), live covered by unit tests |
 | A | prometheus, influxdb 1.x, opentsdb, grafanaLive, elasticsearch 2/6/7 | done (unit tests; ES also checked against captured Node requests) |
-| A | `main.go` (flags + FD_* env, start.sh equivalent), `Dockerfile.go`, amd64+arm64 build | pending |
+| A | `main.go` (flags + FD_* env, start.sh equivalent), `Dockerfile.go`, amd64+arm64 build | done, smoke-tested |
 | B | mysql / postgres / mssql, newrelic, vertica, influxdb08, kairosdb (new) | pending, only after A verified |
 | Final | swap Dockerfile, delete Node code, README | pending, only when everything is ported |
 
@@ -39,6 +39,11 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
 - 2026-12-23 10:22 commits: influx (line protocol + setup + walk + logs), opentsdb, prom (own /metrics exposition), grafanaLive.
 - 2026-12-23 10:24 elasticsearch 2/6/7 ported. Captured the real Node requests (stub server + clock shim) for all three versions;
   the Go templates are deep-equal to Node's and the 12 metric documents per tick have identical shapes (`internal/elastic/golden_test.go`).
+- 2026-12-23 10:26 `main.go` + `internal/config` (flags identical to Node, FD_* env when run without arguments, default gateway from
+  /proc/net/route). `Dockerfile.go` builds on `golang:1.27` and ships on `gcr.io/distroless/static:nonroot`, both pinned by digest.
+  **Phase A complete.** Verified: amd64 image 23.6 MB runs as uid 65532 with no shell and wrote 300,075 graphite lines for 3 days
+  (import + live); arm64 image cross-compiled without QEMU and checked as `arm64/linux`; Prometheus output has the same shape as the Node client.
+  Plan unchanged so far; moving to Phase B.
 
 ## Findings and edits to the plan
 
