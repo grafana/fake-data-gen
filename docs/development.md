@@ -66,12 +66,11 @@ throw-away containers on high host ports; remove them with `docker rm -f <name>`
 | prometheus | `prom/prometheus` | scrape config with target `host.docker.internal:9091` (`--add-host host.docker.internal:host-gateway`) | `/tmp/fdg --prom` | target `up == 1` in `/targets`; query `counters_requests` |
 | opentsdb | `petergrace/opentsdb-docker` (what the grafana docker block uses) | `docker run -d -p 14242:4242 petergrace/opentsdb-docker` | `/tmp/fdg --opentsdb --server 127.0.0.1` (the port is fixed to 4242 as in Node, so map it to host 4242) | `curl 'localhost:4242/api/query?start=5m-ago&m=sum:logins.count'` |
 | vertica | `jbfavre/vertica` (what the grafana docker block uses; user `dbadmin`, database `docker`) | `docker run -d -p 15433:5433 jbfavre/vertica` | `/tmp/fdg --vertica --server 127.0.0.1 --port 15433` | `vsql -c 'select count(*) from grafana_metric'` |
-| kairosdb | community image `wangdrew/kairosdb` (no official image; the feed is new, see below) | `docker run -d -p 18080:8080 wangdrew/kairosdb` | `/tmp/fdg --kairosdb --server 127.0.0.1 --port 18080` | `curl -XPOST localhost:18080/api/v1/datapoints/query -d '{"start_relative":{"value":"5","unit":"minutes"},"metrics":[{"name":"logins.count"}]}'` |
 | newrelic | none | needs a real account; only unit-tested against an `httptest` server | | |
 
 The old Node app was run against the same postgres, mysql and mssql images (with `node app.js --postgres --server 127.0.0.1 --port ...`
 from the scratch copy) to compare table definitions: they were identical for postgres and mysql.
-Kairosdb has no Node counterpart: `--kairosdb` called a function that was never written.
+`--kairosdb` was removed from scope: the Node code called a function that was never written, and no image could be run to verify a new feed.
 
 ## Container image
 

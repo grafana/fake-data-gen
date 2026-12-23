@@ -26,7 +26,6 @@ import (
 	"github.com/grafana/fake-data-gen/internal/graphite"
 	"github.com/grafana/fake-data-gen/internal/influx"
 	"github.com/grafana/fake-data-gen/internal/influx08"
-	"github.com/grafana/fake-data-gen/internal/kairos"
 	"github.com/grafana/fake-data-gen/internal/netdefault"
 	"github.com/grafana/fake-data-gen/internal/newrelic"
 	"github.com/grafana/fake-data-gen/internal/opentsdb"
@@ -119,6 +118,11 @@ func portOr(p, def string) string {
 }
 
 func buildJobs(o config.Options) ([]job, error) {
+	if o.KairosDB {
+		// The Node version declared --kairosdb but never implemented it (it threw a ReferenceError), so nobody can depend on it.
+		return nil, errors.New("--kairosdb is not supported (it never worked in the Node version either)")
+	}
+
 	var jobs []job
 	if o.Graphite && (o.Import || o.Live) {
 		days := 0.0
@@ -148,14 +152,6 @@ func buildJobs(o config.Options) ([]job, error) {
 	if o.InfluxDB08 {
 		jobs = append(jobs, job{"influxdb08", func(ctx context.Context) error {
 			return influx08.NewFeed(influx08.Config{Rng: newRng()}).Run(ctx)
-		}})
-	}
-	if o.KairosDB {
-		jobs = append(jobs, job{"kairosdb", func(ctx context.Context) error {
-			return kairos.Run(ctx, kairos.Config{
-				BaseURL: "http://" + o.Server + ":" + portOr(o.Port, "8080"),
-				Feed:    opentsdb.NewFeed(opentsdb.Config{Rng: newRng()}),
-			})
 		}})
 	}
 	if o.NewRelic {

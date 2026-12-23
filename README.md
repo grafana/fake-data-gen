@@ -8,7 +8,7 @@ The container is configured with environment variables (what `start.sh` used to 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `FD_DATASOURCE` | `graphite` | one of `graphite`, `influxdb`, `influxdb08`, `elasticsearch`, `elasticsearch6`, `elasticsearch7`, `prom`, `opentsdb`, `kairosdb`, `mysql`, `postgres`, `mssql`, `vertica`, `newrelic`, `grafanaLive` |
+| `FD_DATASOURCE` | `graphite` | one of `graphite`, `influxdb`, `influxdb08`, `elasticsearch`, `elasticsearch6`, `elasticsearch7`, `prom`, `opentsdb`, `mysql`, `postgres`, `mssql`, `vertica`, `newrelic`, `grafanaLive` |
 | `FD_SERVER` | the container's default gateway (normally the Docker host) | host to write to |
 | `FD_PORT` | `2003` | port to write to |
 | `FD_GRAPHITE_VERSION` | `0.9` | `1.1` writes tagged series |
@@ -20,7 +20,7 @@ It also accepts those flags directly (`-g/--graphite`, `-s/--server`, `-p/--port
 `--influxdb`, `--elasticsearch7`, `--prom`, ...), so `docker run grafana/fake-data-gen --prom` works too.
 
 Some feeds have fixed targets, as they always had: `grafanaLive` and `influxdb08` write to `localhost`, `opentsdb` uses port 4242,
-`prom` serves `/metrics` on `:9091`, `kairosdb` defaults to port 8080.
+`prom` serves `/metrics` on `:9091`. `--kairosdb` is accepted but exits with an error: it was never implemented in the Node version.
 
 If you want to add a new datasource please use the metrics found in `data/` to produce metrics like the other datasources. This will make it easier for grafana developers to get up to speed faster with your datasource.
 

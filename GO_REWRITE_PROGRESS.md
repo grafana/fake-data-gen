@@ -17,7 +17,7 @@ Node code is **not deleted until every backend is ported**.
 | A | graphite (import + live, 0.9 / 1.1) | done: import is byte-identical to Node (golden), live covered by unit tests |
 | A | prometheus, influxdb 1.x, opentsdb, grafanaLive, elasticsearch 2/6/7 | done (unit tests; ES also checked against captured Node requests) |
 | A | `main.go` (flags + FD_* env, start.sh equivalent), `go.Dockerfile`, amd64+arm64 build | done, smoke-tested |
-| B | mysql / postgres, mssql, newrelic, vertica, influxdb08, kairosdb (new) | all ported; mysql + postgres verified against real servers (identical schema/rows to Node); mssql, vertica, newrelic only unit-tested |
+| B | mysql / postgres, mssql, newrelic, vertica, influxdb08 | all ported; mysql, postgres, mssql, influxdb 1.x and prometheus verified against real servers; see findings for the rest. kairosdb removed from scope |
 | Final | swap Dockerfile, delete Node code, README | done (single commit, easy to revert) |
 
 Validation: golden tests against the Node app (first choice, 40 min budget), property tests as fallback, plain unit
@@ -52,6 +52,8 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
 - 2026-12-23 10:36 mssql verified against SQL Server 2022: expected schema and 38 rows. (Node's Sequelize/tedious 2.x could not log in to the same server.)
 - 2026-12-23 10:35 **swap**: `go.Dockerfile` became `Dockerfile`, `src/` (Node code, package.json, start.sh) removed, `.Dockerignore` renamed to
   `.dockerignore` (Docker ignores the capitalised name), README rewritten. Old Node image 353 MB, final Go image 31.6 MB (23.6 MB before the SQL drivers were linked in).
+- 2026-12-23 10:44 **kairosdb removed** (decision by the user): the Node flag called an undefined function, so nothing could depend on it, and the new feed
+  could not be run against a real server. `--kairosdb` now exits with a clear error. Real-server checks: influxdb 1.8 and prometheus pass.
 
 ## Findings and edits to the plan
 
@@ -86,3 +88,6 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
 13. 2026-12-23 10:35, `src/events.js` (a stand-alone script that was never wired into `app.js` or the image: it wrote deploy events to a hard-coded
     `localhost:9086` influx) was removed with the rest of `src/`; it remains in git history.
 14. 2026-12-23 10:35, the repository had `.Dockerignore`; Docker only reads `.dockerignore`, so the old ignore file never applied.
+15. 2026-12-23 10:44, **kairosdb dropped.** `internal/kairos` deleted; the flag stays and errors out ("never worked in the Node version either").
+16. 2026-12-23 10:44, testing tip: on this machine `ufw` blocks container-to-host traffic, so a Prometheus container could not scrape
+    `host.docker.internal:9091` (the app itself was fine). Run Prometheus with `--network host` and scrape `localhost:9091`.
