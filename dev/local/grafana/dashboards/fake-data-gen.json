@@ -25,7 +25,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "## fake-data-gen (Go) feeding real backends\nEach panel below is written by one `fake-data-gen` container from the Go image and read back through the real datasource. Graphite shows the **imported history (about 12 h: `--days 3` makes 3 passes over the 6 h recording) plus the live edge**; the other backends fill from the moment the stack started (10 s write interval)."
+        "content": "## fake-data-gen (Go) feeding real backends\nEach panel below is written by one `fake-data-gen` container from the Go image and read back through the real datasource. Graphite shows the **imported history (`--days 3` = 3 days) plus the live edge**; the other backends fill from the moment the stack started (10 s write interval)."
       }
     },
     {
@@ -74,7 +74,7 @@
           "mode": "multi"
         }
       },
-      "timeFrom": "14h"
+      "timeFrom": "3d"
     },
     {
       "id": 2,

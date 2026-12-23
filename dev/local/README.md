@@ -24,6 +24,7 @@ cd - && NODE_PATH=/tmp/pw/node_modules node dev/local/record.cjs     # -> dev/lo
 
 - The stock graphite-statsd image has carbon `MAX_CREATES_PER_MINUTE = 50`, which silently drops most of the one-shot
   `--import`. `graphite/carbon.conf` sets it to `inf`.
-- `--days N` means N passes over the 6 h recording, so `--days 3` is about 12 h of history (same as the Node version).
+- The Node version treated `--days N` as N passes over the 6 h recording (so `--days 3` gave about 12 h). The Go import fixes this and
+  writes N real days; with the demo's `10s:1d,1m:7d` retention that is about 1.1 M lines per graphite container.
 - Playwright `fullPage` screenshots render Grafana canvases blank; use a viewport screenshot.
 - Grafana is pinned to 13.4.1 so the provisioned dashboard stays valid.

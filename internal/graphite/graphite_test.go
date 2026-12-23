@@ -136,6 +136,12 @@ func TestResolutionBoundaries(t *testing.T) {
 	}
 }
 
+// importPasses is the Node version's stopping rule (n bounces off the ends of the recording). It makes the tiny
+// fixtures below small and is what the byte-for-byte Node golden is compared against.
+func importPasses(emit Emitter, files []dataset.File, version string, passes int, clk clock.Clock) {
+	importWith(emit, files, version, clk, func(loops int, _ time.Duration) bool { return loops >= passes })
+}
+
 type collector struct{ lines []Line }
 
 func (c *collector) emit(l Line) { c.lines = append(c.lines, l) }
@@ -154,7 +160,7 @@ func TestImportEqualResolutionBouncesAndCountsLoops(t *testing.T) {
 	f := fileWith(10, "sum", []int{10, 60, 600}, s)
 
 	var c collector
-	Import(c.emit, []dataset.File{f}, "0.9", 2, importClock())
+	importPasses(c.emit, []dataset.File{f}, "0.9", 2, importClock())
 
 	// Start index 0 with direction -1: point 0 is written, the index leaves the data (-1), the loop bounces
 	// (loop 1, direction +1) and walks 0,1,2 again, then bounces at the far end (loop 2) and stops.
@@ -181,7 +187,7 @@ func TestImportSkipsNullsButStillAdvancesTime(t *testing.T) {
 	base := utc(2014, 1, 1, 0, 0, 0).Unix()
 	s := dataset.Series{Target: "a", Datapoints: []dataset.Point{pt(1, base), nullPt(base + 10), pt(3, base+20)}}
 	var c collector
-	Import(c.emit, []dataset.File{fileWith(10, "sum", []int{10, 60, 600}, s)}, "0.9", 2, importClock())
+	importPasses(c.emit, []dataset.File{fileWith(10, "sum", []int{10, 60, 600}, s)}, "0.9", 2, importClock())
 
 	// 1@now, bounce, 1@now-10, null consumes now-20, 3@now-30
 	if len(c.lines) != 3 || c.lines[0].Value != 1 || c.lines[1].Value != 1 || c.lines[2].Value != 3 {
@@ -212,7 +218,7 @@ func TestImportAggregation(t *testing.T) {
 		t.Run(tt.agg, func(t *testing.T) {
 			var c collector
 			// days 1: start index 0, direction -1 -> immediate bounce (loop 1) so we need days=2 to read forward once.
-			Import(c.emit, []dataset.File{fileWith(10, tt.agg, []int{60, 60, 60}, dataset.Series{Target: "a", Datapoints: pts})}, "0.9", 2, importClock())
+			importPasses(c.emit, []dataset.File{fileWith(10, tt.agg, []int{60, 60, 60}, dataset.Series{Target: "a", Datapoints: pts})}, "0.9", 2, importClock())
 			var got []float64
 			for _, l := range c.lines {
 				got = append(got, l.Value)
@@ -236,7 +242,7 @@ func TestImportAggregationIgnoresNullsAndEmitsNothingForAllNull(t *testing.T) {
 	base := utc(2014, 1, 1, 0, 0, 0).Unix()
 	pts := []dataset.Point{pt(2, base), nullPt(base + 10), pt(4, base+20), nullPt(base + 30), nullPt(base + 40), nullPt(base + 50)}
 	var c collector
-	Import(c.emit, []dataset.File{fileWith(10, "avg", []int{60, 60, 60}, dataset.Series{Target: "a", Datapoints: pts})}, "0.9", 2, importClock())
+	importPasses(c.emit, []dataset.File{fileWith(10, "avg", []int{60, 60, 60}, dataset.Series{Target: "a", Datapoints: pts})}, "0.9", 2, importClock())
 	// The first window reads 2 (twice, because of the bounce), null, 4, null, null and averages over the factor (6),
 	// not over the non-null count, exactly as the Node code did. The second window is all null and writes nothing.
 	if len(c.lines) != 1 || math.Abs(c.lines[0].Value-8.0/6) > 1e-12 {
@@ -249,7 +255,7 @@ func TestImportUpsample(t *testing.T) {
 	base := utc(2014, 1, 1, 0, 0, 0).Unix()
 	pts := []dataset.Point{pt(60, base), pt(120, base+60)}
 	var c collector
-	Import(c.emit, []dataset.File{fileWith(60, "sum", []int{10, 10, 10}, dataset.Series{Target: "a", Datapoints: pts})}, "0.9", 2, importClock())
+	importPasses(c.emit, []dataset.File{fileWith(60, "sum", []int{10, 10, 10}, dataset.Series{Target: "a", Datapoints: pts})}, "0.9", 2, importClock())
 	// point 0 twice (bounce at the start), then point 1, 6 lines each
 	if len(c.lines) != 18 {
 		t.Fatalf("expected 18 lines, got %d", len(c.lines))
@@ -269,11 +275,11 @@ func TestImportDaysZeroAndEmptySeries(t *testing.T) {
 	base := utc(2014, 1, 1, 0, 0, 0).Unix()
 	var c collector
 	f := fileWith(10, "sum", []int{10, 60, 600}, dataset.Series{Target: "a", Datapoints: []dataset.Point{pt(1, base)}}, dataset.Series{Target: "empty"})
-	Import(c.emit, []dataset.File{f}, "0.9", 0, importClock())
+	importPasses(c.emit, []dataset.File{f}, "0.9", 0, importClock())
 	if len(c.lines) != 0 {
 		t.Fatalf("0 days must write nothing, got %v", c.lines)
 	}
-	Import(c.emit, []dataset.File{f}, "0.9", 3, importClock()) // must terminate, including the empty series
+	importPasses(c.emit, []dataset.File{f}, "0.9", 3, importClock()) // must terminate, including the empty series
 	if len(c.lines) == 0 {
 		t.Fatal("expected lines for the non-empty series")
 	}
@@ -284,7 +290,7 @@ func TestImportUsesGraphite11Keys(t *testing.T) {
 	f := fileWith(10, "sum", []int{10, 60, 600}, dataset.Series{Target: "a", Datapoints: []dataset.Point{pt(1, base), pt(1, base+10)}})
 	f.Pattern = "apps.<%= target %>.count"
 	var c collector
-	Import(c.emit, []dataset.File{f}, "1.1", 2, importClock())
+	importPasses(c.emit, []dataset.File{f}, "1.1", 2, importClock())
 	if c.lines[0].Key != "apps.count;target=a" {
 		t.Fatalf("key = %q", c.lines[0].Key)
 	}
@@ -481,4 +487,39 @@ func TestSinkWaitReadyRetriesUntilListening(t *testing.T) {
 	}
 	s.Close()
 	_ = strings.TrimSpace
+}
+
+// Regression test for the --days bug: Node counted passes over the recording (--days 3 = 3 passes of a 6 h recording
+// = about 12 h). The import must reach back `days` days regardless of how short the recording is.
+func TestImportReachesBackRequestedDays(t *testing.T) {
+	base := utc(2014, 1, 1, 0, 0, 0).Unix()
+	var pts []dataset.Point
+	for i := 0; i < 6; i++ { // a one-minute recording
+		pts = append(pts, pt(float64(i), base+int64(10*i)))
+	}
+	f := fileWith(10, "sum", []int{10, 10, 10}, dataset.Series{Target: "a", Datapoints: pts})
+	for _, days := range []float64{0.01, 0.5, 1} {
+		var c collector
+		Import(c.emit, []dataset.File{f}, "0.9", days, importClock())
+		now := importClock().T.Unix()
+		oldest := c.lines[len(c.lines)-1].Ts
+		want := now - int64(days*86400)
+		// the last written point is the last one before the horizon: within one step of it
+		if oldest > want+10 || oldest < want-10 {
+			t.Errorf("days=%v: oldest ts is %d s back, want about %d", days, now-oldest, int64(days*86400))
+		}
+		if n := int(days * 86400 / 10); len(c.lines) < n || len(c.lines) > n+1 {
+			t.Errorf("days=%v: %d lines, want about %d", days, len(c.lines), n)
+		}
+	}
+}
+
+func TestImportAllNullAggregationTerminates(t *testing.T) {
+	base := utc(2014, 1, 1, 0, 0, 0).Unix()
+	pts := []dataset.Point{nullPt(base), nullPt(base + 10), nullPt(base + 20)}
+	var c collector
+	Import(c.emit, []dataset.File{fileWith(10, "avg", []int{60, 60, 60}, dataset.Series{Target: "a", Datapoints: pts})}, "0.9", 0.01, importClock())
+	if len(c.lines) != 0 {
+		t.Fatalf("all-null series must write nothing, got %d lines", len(c.lines))
+	}
 }

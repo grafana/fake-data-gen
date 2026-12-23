@@ -103,3 +103,14 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
 - Findings: carbon `MAX_CREATES_PER_MINUTE=50` drops the import (fixed in the demo carbon.conf); `--days 3` = 3 passes = about 12 h;
   Playwright fullPage screenshots blank the canvases.
 - Still not verified against real servers: elasticsearch 2/6, newrelic.
+
+## 2026-12-23 `--days` bug fixed in the Go import
+- Root cause in Node (`src/app.js` `import_metric_data`, last Node commit `d9784bd~1`): the stop condition was `loops >= program.days`, where `loops`
+  is incremented each time the index bounces off an end of the recorded series. The recordings cover only ~6 h, so `--days 3` meant 3 passes
+  = about 12 h of timestamps; the timestamps (`currentDate`) were never compared with the requested number of days.
+- Fix: `graphite.Import` stops when `now - currentDate >= days * 24h`. An all-null aggregation window now also consumes its time slot, which
+  keeps such a series terminating (previously only the pass counter ended it).
+- The Node stopping rule survives only as the test helper `importPasses` (exported to the golden test via `export_test.go`) so the byte-for-byte
+  comparison with Node still holds; new tests: `TestImportReachesBackRequestedDays`, `TestImportAllNullAggregationTerminates`.
+- Result: `--days 3` writes ~1.13 M graphite lines spanning 2.9993 days (was 300,075 lines / ~12 h). Dashboard/README text updated.
+- Note: a larger one-shot import increases pressure on carbon (see the `MAX_CREATES_PER_MINUTE` finding).

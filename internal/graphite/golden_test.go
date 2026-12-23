@@ -17,7 +17,9 @@ import (
 
 // The golden files were captured from the Node implementation (with the lodash 3 _.template call restored, see
 // graphite.Key) run with TZ=UTC, the clock pinned to 2026-12-23T13:37:21Z and `--import --days 1`.
-// The Go import must reproduce them byte for byte.
+// Node's `--days N` means N passes over the recording, so the golden is compared through ImportPasses (the Node
+// stopping rule); Import itself stops on elapsed time (see TestImportReachesBackRequestedDays).
+// The Go loop must reproduce the Node output byte for byte.
 func TestImportMatchesNodeGolden(t *testing.T) {
 	files, err := dataset.Load(data.FS, ".")
 	if err != nil {
@@ -40,7 +42,7 @@ func TestImportMatchesNodeGolden(t *testing.T) {
 			clk := &clock.Fixed{T: time.Date(2026, 12, 23, 13, 37, 21, 0, time.UTC)}
 			n := 0
 			var mismatch string
-			graphite.Import(func(l graphite.Line) {
+			graphite.ImportPasses(func(l graphite.Line) {
 				n++
 				if mismatch != "" {
 					return
