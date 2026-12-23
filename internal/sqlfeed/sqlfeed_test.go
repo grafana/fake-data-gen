@@ -182,3 +182,40 @@ func TestRunDropsCreatesThenInserts(t *testing.T) {
 		t.Errorf("measurement arg = %v", ins.args[4])
 	}
 }
+
+func TestVerticaDialect(t *testing.T) {
+	if got := Vertica.BindInsert(); !strings.HasSuffix(got, "VALUES (?,?,?,?,?,?);") && !strings.HasSuffix(got, "VALUES (?,?,?,?,?,?)") {
+		t.Errorf("vertica binds with ?: %s", got)
+	}
+	r := Row{CreatedAt: time.Unix(1, 0), Source: "s", Hostname: "h", Datacenter: "d", Measurement: "m", Value: 2}
+	args := Vertica.args(r)
+	if args[0] != "m" || args[4] != r.CreatedAt || args[5] != 2.0 {
+		t.Errorf("vertica column order is measurement, source, hostname, datacenter, createdAt, value: %v", args)
+	}
+	if got := MySQL.args(r); got[0] != r.CreatedAt || got[4] != "m" {
+		t.Errorf("sequelize order is createdAt first: %v", got)
+	}
+	if Vertica.RecreateEachTick || !Postgres.RecreateEachTick {
+		t.Error("only the sequelize dialects re-create the table on every tick")
+	}
+	if !strings.Contains(Vertica.Create, "VARCHAR(64)") || strings.Contains(Vertica.Create, "id") {
+		t.Errorf("vertica table has no id column: %s", Vertica.Create)
+	}
+	if !strings.HasPrefix(DSN(Vertica, Creds{DB: "docker", User: "dbadmin", Pwd: "dbadmin"}, "v", ""), "vertica://dbadmin:dbadmin@v:5433/docker?") {
+		t.Error("vertica dsn")
+	}
+}
+
+func TestRunWithoutRecreateForVertica(t *testing.T) {
+	db, rec := newRecordingDB(t)
+	f := NewFeed(db, Vertica, rand.New(rand.NewPCG(1, 2)))
+	f.Interval = 15 * time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), 80*time.Millisecond)
+	defer cancel()
+	_ = f.Run(ctx)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if rec.execs[0].query != Vertica.Drop || rec.execs[1].query != Vertica.Create || rec.execs[2].query == Vertica.Create {
+		t.Fatalf("expected drop, create, then straight to inserts: %q %q %q", rec.execs[0].query, rec.execs[1].query, rec.execs[2].query)
+	}
+}

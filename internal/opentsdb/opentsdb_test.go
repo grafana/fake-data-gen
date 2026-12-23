@@ -74,7 +74,7 @@ func TestRun(t *testing.T) {
 	_ = feed(srv.URL).Run(ctx)
 	mu.Lock()
 	defer mu.Unlock()
-	if paths["/api/annotation"] < 2 || paths["/api/put"] < 9*2 || paths["/api/put"]%9 > 9 {
+	if paths["/api/annotation"] < 2 || paths["/api/put"] < 9*2 {
 		t.Fatalf("paths = %v", paths)
 	}
 }

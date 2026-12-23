@@ -17,7 +17,7 @@ Node code is **not deleted until every backend is ported**.
 | A | graphite (import + live, 0.9 / 1.1) | done: import is byte-identical to Node (golden), live covered by unit tests |
 | A | prometheus, influxdb 1.x, opentsdb, grafanaLive, elasticsearch 2/6/7 | done (unit tests; ES also checked against captured Node requests) |
 | A | `main.go` (flags + FD_* env, start.sh equivalent), `go.Dockerfile`, amd64+arm64 build | done, smoke-tested |
-| B | mysql / postgres / mssql, newrelic, vertica, influxdb08, kairosdb (new) | pending, only after A verified |
+| B | mysql / postgres, mssql, newrelic, vertica, influxdb08, kairosdb (new) | all ported; mysql + postgres verified against real servers (identical schema/rows to Node); mssql, vertica, newrelic only unit-tested |
 | Final | swap Dockerfile, delete Node code, README | pending, only when everything is ported |
 
 Validation: golden tests against the Node app (first choice, 40 min budget), property tests as fallback, plain unit
@@ -44,6 +44,11 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
   **Phase A complete.** Verified: amd64 image 23.6 MB runs as uid 65532 with no shell and wrote 300,075 graphite lines for 3 days
   (import + live); arm64 image cross-compiled without QEMU and checked as `arm64/linux`; Prometheus output has the same shape as the Node client.
   Plan unchanged so far; moving to Phase B.
+- 2026-12-23 10:30 SQL feeds (mysql/postgres/mssql) ported onto `database/sql`. The DDL and INSERT are byte-identical to what Sequelize generates
+  (captured offline from the Node dependency, golden test). Ran Go and Node side by side against real postgres 17 and mysql 8.4:
+  identical table definitions (`\d` / `SHOW CREATE TABLE`) and identical row counts (38 after two ticks).
+- 2026-12-23 10:32 newrelic, influxdb08, vertica (extends `sqlfeed`), kairosdb (new) ported; `main.go` no longer rejects any flag.
+  Renamed `Dockerfile.go` to `go.Dockerfile` (a `*.go` file breaks `go build ./...`).
 
 ## Findings and edits to the plan
 
@@ -71,3 +76,7 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
    before importing. Happy paths unchanged.
 9. 2026-12-23 10:24, the elasticsearch 6/7 templates use the legacy `"template"` key exactly like Node. Elasticsearch 7+ may reject that in
    favour of `index_patterns`; not verified against a real cluster yet (smoke test pending).
+10. 2026-12-23 10:32, **`Dockerfile.go` was a bad name**: Go compiles every `*.go` file. Renamed to `go.Dockerfile` (`docker build -f go.Dockerfile .`).
+11. 2026-12-23 10:32, newrelic logged all 54 events per second in Node; the Go version only does so with `FD_VERBOSE=1`.
+12. 2026-12-23 10:32, influx 0.8 and grafanaLive always talk to `localhost`, opentsdb always to port 4242, exactly like Node; influx08 also ignores the
+    per-series tags (the 0.8 body never used them).

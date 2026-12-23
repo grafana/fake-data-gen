@@ -27,6 +27,10 @@ func DSN(d Dialect, c Creds, host, port string) string {
 		u := url.URL{Scheme: "postgres", User: url.UserPassword(c.User, c.Pwd), Host: addr, Path: "/" + c.DB}
 		u.RawQuery = "sslmode=disable"
 		return u.String()
+	case "vertica":
+		u := url.URL{Scheme: "vertica", User: url.UserPassword(c.User, c.Pwd), Host: addr, Path: "/" + c.DB}
+		u.RawQuery = "tlsmode=none"
+		return u.String()
 	default: // mssql
 		u := url.URL{Scheme: "sqlserver", User: url.UserPassword(c.User, c.Pwd), Host: addr}
 		u.RawQuery = url.Values{"database": {c.DB}, "encrypt": {"disable"}}.Encode()

@@ -25,7 +25,10 @@ import (
 	"github.com/grafana/fake-data-gen/internal/grafanalive"
 	"github.com/grafana/fake-data-gen/internal/graphite"
 	"github.com/grafana/fake-data-gen/internal/influx"
+	"github.com/grafana/fake-data-gen/internal/influx08"
+	"github.com/grafana/fake-data-gen/internal/kairos"
 	"github.com/grafana/fake-data-gen/internal/netdefault"
+	"github.com/grafana/fake-data-gen/internal/newrelic"
 	"github.com/grafana/fake-data-gen/internal/opentsdb"
 	"github.com/grafana/fake-data-gen/internal/prom"
 	"github.com/grafana/fake-data-gen/internal/sqlfeed"
@@ -115,23 +118,7 @@ func portOr(p, def string) string {
 	return p
 }
 
-var notYet = []struct {
-	on   func(config.Options) bool
-	name string
-}{
-	{func(o config.Options) bool { return o.InfluxDB08 }, "influxdb08"},
-	{func(o config.Options) bool { return o.KairosDB }, "kairosdb"},
-	{func(o config.Options) bool { return o.Vertica }, "vertica"},
-	{func(o config.Options) bool { return o.NewRelic }, "newrelic"},
-}
-
 func buildJobs(o config.Options) ([]job, error) {
-	for _, n := range notYet {
-		if n.on(o) {
-			return nil, fmt.Errorf("--%s is not supported by the Go version yet", n.name)
-		}
-	}
-
 	var jobs []job
 	if o.Graphite && (o.Import || o.Live) {
 		days := 0.0
@@ -158,6 +145,26 @@ func buildJobs(o config.Options) ([]job, error) {
 			return grafanalive.Run(ctx, grafanalive.Config{BaseURL: "http://localhost"})
 		}})
 	}
+	if o.InfluxDB08 {
+		jobs = append(jobs, job{"influxdb08", func(ctx context.Context) error {
+			return influx08.NewFeed(influx08.Config{Rng: newRng()}).Run(ctx)
+		}})
+	}
+	if o.KairosDB {
+		jobs = append(jobs, job{"kairosdb", func(ctx context.Context) error {
+			return kairos.Run(ctx, kairos.Config{
+				BaseURL: "http://" + o.Server + ":" + portOr(o.Port, "8080"),
+				Feed:    opentsdb.NewFeed(opentsdb.Config{Rng: newRng()}),
+			})
+		}})
+	}
+	if o.NewRelic {
+		feed, err := newrelic.NewFeed(newrelic.Config{AccountID: o.AccountID, APIKey: o.APIKey, Rng: newRng(), Verbose: os.Getenv("FD_VERBOSE") != ""})
+		if err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, job{"newrelic", feed.Run})
+	}
 	if o.InfluxDB {
 		jobs = append(jobs, job{"influxdb", func(ctx context.Context) error {
 			base := "http://" + o.Server + ":" + portOr(o.Port, "8086")
@@ -174,6 +181,7 @@ func buildJobs(o config.Options) ([]job, error) {
 		{o.MySQL, sqlfeed.MySQL, sqlfeed.Creds{DB: "grafana", User: "grafana", Pwd: "password"}},
 		{o.Postgres, sqlfeed.Postgres, sqlfeed.Creds{DB: "grafana", User: "grafana", Pwd: "password"}},
 		{o.MSSQL, sqlfeed.MSSQL, sqlfeed.Creds{DB: "grafana", User: "grafana", Pwd: "Password!"}},
+		{o.Vertica, sqlfeed.Vertica, sqlfeed.Creds{DB: "docker", User: "dbadmin", Pwd: "dbadmin"}},
 	} {
 		if !db.on {
 			continue
