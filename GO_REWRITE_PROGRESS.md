@@ -55,7 +55,7 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
 - 2026-12-23 10:44 **kairosdb removed** (decision by the user): the Node flag called an undefined function, so nothing could depend on it, and the new feed
   could not be run against a real server. `--kairosdb` now exits with a clear error. Real-server checks: influxdb 1.8 and prometheus pass.
 - 2026-12-23 10:49 ran opentsdb 2.4.0 and vertica 9.2 for real: opentsdb OK; vertica exposed a **missing driver import** (fixed, with a regression test).
-  Elasticsearch has still not run against a real cluster.
+- 2026-12-23 10:51 elasticsearch 7.17.28 run for real: templates and documents accepted. Remaining unverified against real servers: elasticsearch 2 and 6, newrelic.
 
 ## Findings and edits to the plan
 
@@ -82,7 +82,7 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
    connection + template creation every 3 s instead of stopping forever after a failed template PUT; graphite waits for the TCP port
    before importing. Happy paths unchanged.
 9. 2026-12-23 10:24, the elasticsearch 6/7 templates use the legacy `"template"` key exactly like Node. Elasticsearch 7+ may reject that in
-   favour of `index_patterns`; not verified against a real cluster yet (smoke test pending).
+   favour of `index_patterns`; verified against 7.17.28 on 2026-12-23: accepted (translated to `index_patterns`). ES 8+ would reject it, but the tool only targets 2/6/7.
 10. 2026-12-23 10:32, **`Dockerfile.go` was a bad name**: Go compiles every `*.go` file. Renamed to `go.Dockerfile` (`docker build .`).
 11. 2026-12-23 10:32, newrelic logged all 54 events per second in Node; the Go version only does so with `FD_VERBOSE=1`.
 12. 2026-12-23 10:32, influx 0.8 and grafanaLive always talk to `localhost`, opentsdb always to port 4242, exactly like Node; influx08 also ignores the

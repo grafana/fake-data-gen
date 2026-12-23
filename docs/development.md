@@ -83,7 +83,8 @@ from the scratch copy) to compare table definitions: they were identical for pos
 | prometheus | latest | target `up`, 12 series (6 label sets x 2 counters), request counters grow about 8-9/s |
 | opentsdb | 2.4.0 | metrics `cpu` and `logins.count` created, 6 `logins.count` series, global annotation stored and returned |
 | vertica | 9.2.0-7 | table with the 6 columns and types from `vertica_data.js`, rows arriving every 10 s |
-| elasticsearch | not run | only compared with the requests captured from Node (templates deep-equal); **no real cluster was used** |
+| elasticsearch 7 | 7.17.28 (`docker.elastic.co/elasticsearch/elasticsearch:7.17.28`, `-e discovery.type=single-node -e xpack.security.enabled=false`) | templates accepted (the legacy `"template"` key is translated to `index_patterns`), 12 metric docs per tick and the log entry indexed, `@location` accepted as a geo point |
+| elasticsearch 2 and 6 | not run | only compared with the requests captured from Node (templates deep-equal); the images are very old, and ES 8+ would reject the legacy template key, but the tool only targets 2/6/7 |
 | newrelic | not run | needs a real account |
 
 The Vertica run caught a real bug that no unit test did: the blank import of the driver was missing, so `sql.Open("vertica", ...)` failed at run time.
