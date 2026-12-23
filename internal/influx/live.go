@@ -208,7 +208,7 @@ func (f *Feed) Run(ctx context.Context) error {
 	}
 	for _, q := range SetupStatements() {
 		if err := f.query(ctx, q); err != nil {
-			log.Printf("influx setup: %v", err)
+			runner.LogErr(ctx, "influx setup", err)
 		}
 	}
 
@@ -217,7 +217,7 @@ func (f *Feed) Run(ctx context.Context) error {
 	go func() { // log entries: one now, then after a random wait of up to MaxLogDelay, forever
 		for {
 			if err := f.write(ctx, []Point{f.LogPoint()}); err != nil {
-				log.Printf("writeLogEntry: %v", err)
+				runner.LogErr(ctx, "writeLogEntry", err)
 			}
 			wait := runner.MillisFloor(logRng.Float64() * float64(f.cfg.MaxLogDelay/time.Millisecond))
 			if !runner.Sleep(ctx, wait) {
@@ -228,7 +228,7 @@ func (f *Feed) Run(ctx context.Context) error {
 
 	runner.Every(ctx, f.cfg.Interval, func() {
 		if err := f.write(ctx, f.TickPoints()); err != nil {
-			log.Printf("influx write: %v", err)
+			runner.LogErr(ctx, "influx write", err)
 		}
 	})
 	return ctx.Err()

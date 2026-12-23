@@ -234,7 +234,7 @@ func (f *Feed) feed(ctx context.Context) {
 		runner.Every(runCtx, f.cfg.Interval, func() {
 			for _, d := range f.MetricDocs() {
 				if err := f.index(runCtx, d); err != nil {
-					log.Printf("Metric write error: %v", err)
+					runner.LogErr(runCtx, "Metric write error", err)
 					recover()
 					return
 				}
@@ -245,7 +245,7 @@ func (f *Feed) feed(ctx context.Context) {
 		defer wg.Done()
 		runner.Every(runCtx, logEvery, func() {
 			if err := f.index(runCtx, f.LogDoc()); err != nil {
-				log.Printf("Log write error: %v", err)
+				runner.LogErr(runCtx, "Log write error", err)
 				recover()
 			}
 		})

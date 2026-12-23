@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"math/rand/v2"
 	"net/http"
 	"time"
@@ -125,11 +124,11 @@ func (f *Feed) Run(ctx context.Context) error {
 		puts, ann := f.Tick()
 		for _, p := range puts {
 			if err := f.post(ctx, "/api/put", p); err != nil {
-				log.Printf("writing opentsdb metric: %v", err)
+				runner.LogErr(ctx, "writing opentsdb metric", err)
 			}
 		}
 		if err := f.post(ctx, "/api/annotation", ann); err != nil {
-			log.Printf("writing opentsdb annotation: %v", err)
+			runner.LogErr(ctx, "writing opentsdb annotation", err)
 		}
 	})
 	return ctx.Err()

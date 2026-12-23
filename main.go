@@ -28,6 +28,7 @@ import (
 	"github.com/grafana/fake-data-gen/internal/netdefault"
 	"github.com/grafana/fake-data-gen/internal/opentsdb"
 	"github.com/grafana/fake-data-gen/internal/prom"
+	"github.com/grafana/fake-data-gen/internal/sqlfeed"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -120,9 +121,6 @@ var notYet = []struct {
 }{
 	{func(o config.Options) bool { return o.InfluxDB08 }, "influxdb08"},
 	{func(o config.Options) bool { return o.KairosDB }, "kairosdb"},
-	{func(o config.Options) bool { return o.MySQL }, "mysql"},
-	{func(o config.Options) bool { return o.Postgres }, "postgres"},
-	{func(o config.Options) bool { return o.MSSQL }, "mssql"},
 	{func(o config.Options) bool { return o.Vertica }, "vertica"},
 	{func(o config.Options) bool { return o.NewRelic }, "newrelic"},
 }
@@ -165,6 +163,29 @@ func buildJobs(o config.Options) ([]job, error) {
 			base := "http://" + o.Server + ":" + portOr(o.Port, "8086")
 			log.Printf("connecting to %s : %s", o.Server, portOr(o.Port, "8086"))
 			return influx.NewFeed(influx.Config{BaseURL: base, Rng: newRng()}).Run(ctx)
+		}})
+	}
+	// credentials are the fixed ones the docker blocks create
+	for _, db := range []struct {
+		on    bool
+		d     sqlfeed.Dialect
+		creds sqlfeed.Creds
+	}{
+		{o.MySQL, sqlfeed.MySQL, sqlfeed.Creds{DB: "grafana", User: "grafana", Pwd: "password"}},
+		{o.Postgres, sqlfeed.Postgres, sqlfeed.Creds{DB: "grafana", User: "grafana", Pwd: "password"}},
+		{o.MSSQL, sqlfeed.MSSQL, sqlfeed.Creds{DB: "grafana", User: "grafana", Pwd: "Password!"}},
+	} {
+		if !db.on {
+			continue
+		}
+		jobs = append(jobs, job{db.d.Name, func(ctx context.Context) error {
+			log.Printf("connecting to %s : %s", o.Server, portOr(o.Port, db.d.DefaultPort))
+			conn, err := sqlfeed.Open(db.d, db.creds, o.Server, o.Port)
+			if err != nil {
+				return err
+			}
+			defer conn.Close()
+			return sqlfeed.NewFeed(conn, db.d, newRng()).Run(ctx)
 		}})
 	}
 	for _, es := range []struct {

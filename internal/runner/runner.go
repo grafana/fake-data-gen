@@ -3,6 +3,7 @@ package runner
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"time"
 )
@@ -44,3 +45,11 @@ func MillisFloor(ms float64) time.Duration {
 
 // HTTPClient returns a client with a sane timeout.
 func HTTPClient() *http.Client { return &http.Client{Timeout: 30 * time.Second} }
+
+// LogErr logs err unless it was caused by ctx being cancelled (normal shutdown).
+func LogErr(ctx context.Context, prefix string, err error) {
+	if err == nil || ctx.Err() != nil {
+		return
+	}
+	log.Printf("%s: %v", prefix, err)
+}

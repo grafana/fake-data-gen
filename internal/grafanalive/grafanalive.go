@@ -88,7 +88,7 @@ func Run(ctx context.Context, cfg Config) error {
 	runner.Every(ctx, cfg.Interval, func() {
 		for _, n := range []string{"payments", "logins"} {
 			if err := push(n); err != nil {
-				log.Printf("writing grafana live error: %v", err)
+				runner.LogErr(ctx, "writing grafana live error", err)
 			}
 		}
 	})
