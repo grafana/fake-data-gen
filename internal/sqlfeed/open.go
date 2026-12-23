@@ -7,8 +7,9 @@ import (
 	"time"
 
 	mysqldrv "github.com/go-sql-driver/mysql"
-	_ "github.com/jackc/pgx/v5/stdlib"  // registers "pgx"
-	_ "github.com/microsoft/go-mssqldb" // registers "sqlserver"
+	_ "github.com/jackc/pgx/v5/stdlib"    // registers "pgx"
+	_ "github.com/microsoft/go-mssqldb"   // registers "sqlserver"
+	_ "github.com/vertica/vertica-sql-go" // registers "vertica"
 )
 
 // DSN builds the connection string for d. port may be empty to use the dialect default.

@@ -54,6 +54,8 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
   `.dockerignore` (Docker ignores the capitalised name), README rewritten. Old Node image 353 MB, final Go image 31.6 MB (23.6 MB before the SQL drivers were linked in).
 - 2026-12-23 10:44 **kairosdb removed** (decision by the user): the Node flag called an undefined function, so nothing could depend on it, and the new feed
   could not be run against a real server. `--kairosdb` now exits with a clear error. Real-server checks: influxdb 1.8 and prometheus pass.
+- 2026-12-23 10:49 ran opentsdb 2.4.0 and vertica 9.2 for real: opentsdb OK; vertica exposed a **missing driver import** (fixed, with a regression test).
+  Elasticsearch has still not run against a real cluster.
 
 ## Findings and edits to the plan
 
@@ -91,3 +93,5 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
 15. 2026-12-23 10:44, **kairosdb dropped.** `internal/kairos` deleted; the flag stays and errors out ("never worked in the Node version either").
 16. 2026-12-23 10:44, testing tip: on this machine `ufw` blocks container-to-host traffic, so a Prometheus container could not scrape
     `host.docker.internal:9091` (the app itself was fine). Run Prometheus with `--network host` and scrape `localhost:9091`.
+17. 2026-12-23 10:49, **bug found by the real Vertica run**: `internal/sqlfeed/open.go` lacked the blank import of `vertica-sql-go` (my edit silently did not apply
+    after gofmt), so `--vertica` failed with `unknown driver "vertica"`. Unit tests used a recording driver and could not see it. Fixed; added `TestEveryDialectDriverIsRegistered`.

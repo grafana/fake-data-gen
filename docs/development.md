@@ -72,6 +72,30 @@ The old Node app was run against the same postgres, mysql and mssql images (with
 from the scratch copy) to compare table definitions: they were identical for postgres and mysql.
 `--kairosdb` was removed from scope: the Node code called a function that was never written, and no image could be run to verify a new feed.
 
+### Results of the real-server runs (2026-12-23)
+
+| Backend | Server version | Outcome |
+|---|---|---|
+| postgres | 17 | table definition identical to the Node/Sequelize one, 19 rows per tick |
+| mysql | 8.4 | `SHOW CREATE TABLE` identical to Node's, 19 rows per tick |
+| mssql | SQL Server 2022 | expected columns (identity `id`, `datetimeoffset`, `nvarchar(255)`, `float`), 19 rows per tick; the old Node/tedious driver could not log in to this server |
+| influxdb | 1.8 | `site` database, retention policies `bar` (default), `1m_avg`, `5m_avg`, both continuous queries, 12 `logins.count` points per tick, `derivative` +100 per tick, `logs` entry, geo tags |
+| prometheus | latest | target `up`, 12 series (6 label sets x 2 counters), request counters grow about 8-9/s |
+| opentsdb | 2.4.0 | metrics `cpu` and `logins.count` created, 6 `logins.count` series, global annotation stored and returned |
+| vertica | 9.2.0-7 | table with the 6 columns and types from `vertica_data.js`, rows arriving every 10 s |
+| elasticsearch | not run | only compared with the requests captured from Node (templates deep-equal); **no real cluster was used** |
+| newrelic | not run | needs a real account |
+
+The Vertica run caught a real bug that no unit test did: the blank import of the driver was missing, so `sql.Open("vertica", ...)` failed at run time.
+`TestEveryDialectDriverIsRegistered` now guards against that.
+
+### Environment gotchas
+
+- `ufw` on the development machine blocked container-to-host traffic, so a Prometheus container could not scrape `host.docker.internal:9091`.
+  Run it with `--network host` and scrape `localhost:9091`.
+- `wangdrew/kairosdb` (the only KairosDB image found) uses a schema-1 manifest that current Docker/containerd refuses to pull; KairosDB was dropped anyway.
+- The grafana docker blocks' opentsdb and vertica images are old (OpenTSDB 2.4.0, Vertica 9.2) but pull fine.
+
 ## Container image
 
 ```sh

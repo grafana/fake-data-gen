@@ -219,3 +219,19 @@ func TestRunWithoutRecreateForVertica(t *testing.T) {
 		t.Fatalf("expected drop, create, then straight to inserts: %q %q %q", rec.execs[0].query, rec.execs[1].query, rec.execs[2].query)
 	}
 }
+
+// Every dialect must name a driver that is actually linked in; a missing blank import only fails at run time otherwise.
+func TestEveryDialectDriverIsRegistered(t *testing.T) {
+	registered := map[string]bool{}
+	for _, n := range sql.Drivers() {
+		registered[n] = true
+	}
+	for _, d := range []Dialect{MySQL, Postgres, MSSQL, Vertica} {
+		if !registered[d.Driver] {
+			t.Errorf("%s: database/sql driver %q is not registered (missing blank import in open.go?)", d.Name, d.Driver)
+		}
+		if _, err := Open(d, Creds{DB: "x", User: "u", Pwd: "p"}, "localhost", ""); err != nil {
+			t.Errorf("%s: Open: %v", d.Name, err)
+		}
+	}
+}
