@@ -14,7 +14,7 @@ Node code is **not deleted until every backend is ported**.
 | Phase | Scope | Status |
 |---|---|---|
 | Foundation | clock, walk, dataset (embed), jsnum, netdefault | done |
-| A | graphite (import + live, 0.9 / 1.1) | code + unit tests done, golden capture pending |
+| A | graphite (import + live, 0.9 / 1.1) | done: import is byte-identical to Node (golden), live covered by unit tests |
 | A | prometheus, influxdb 1.x, opentsdb, grafanaLive, elasticsearch 2/6/7 | pending |
 | A | `main.go` (flags + FD_* env, start.sh equivalent), `Dockerfile.go`, amd64+arm64 build | pending |
 | B | mysql / postgres / mssql, newrelic, vertica, influxdb08, kairosdb (new) | pending, only after A verified |
@@ -27,25 +27,30 @@ Dependencies: standard library only in Phase A (Go 1.27).
 
 ## Timeline
 
+Times before 10:17 were reconstructed from memory and are approximate (marked `~`); later ones come from `date`.
+
 - 2026-12-23 ~09:55 plan approved; branch `fmc/go-rewrite` cut from `origin/master`.
 - 2026-12-23 10:15 commit `a429333`: Go module, `clock`, `walk`, `dataset` + embedded `data/`, `jsnum`, `netdefault`, all with unit tests.
-- 2026-12-23 10:17 graphite package written (key builder, `FindCurrentIndex`, `Resolution`, import loop, live feed, TCP sink).
-- 2026-12-23 10:25 graphite unit tests green (`TZ=UTC go test ./...`).
+- 2026-12-23 ~10:17 graphite package written (key builder, `FindCurrentIndex`, `Resolution`, import loop, live feed, TCP sink).
+- 2026-12-23 ~10:25 graphite unit tests green (`TZ=UTC go test ./...`), commit `a4f113c`.
+- 2026-12-23 10:19 golden harness (Node + `node -r` clock/RNG shim, TCP sink) captured `--import --days 1` for graphite 0.9 and 1.1
+  (77,160 lines each); Go `Import` matches both **byte for byte** (`internal/graphite/golden_test.go`, goldens gzipped in `testdata/`).
+  Golden budget used: ~5 of 40 minutes.
 
 ## Findings and edits to the plan
 
-1. **2026-12-23 10:08, Node graphite output is broken today.** `_.template(pattern, {target})` is lodash 3 API. `package.json`
+1. **2026-12-23 ~10:08, Node graphite output is broken today.** `_.template(pattern, {target})` is lodash 3 API. `package.json`
    allows lodash `^4` (locked at 4.18.1), where that call returns a *function*. The shipped image therefore sends the
    function's source code as the metric name (confirmed by running the app against a TCP listener), and `--graphite-version 1.1`
    throws a TypeError on `.replace`. **Decision:** the Go port implements the intended behaviour (substitute the target).
    For golden captures, a scratch copy of the Node app gets the one-line fix `_.template(p)({target})` so the comparison is
    meaningful. This is a deliberate behaviour change to report to the user.
-2. **2026-12-23 10:20, original loop quirks kept on purpose** (found while writing tests): the import starts with
+2. **2026-12-23 ~10:20, original loop quirks kept on purpose** (found while writing tests): the import starts with
    `direction = -1`, so the first point is written, the index falls off the front, the loop bounces and writes that
    point again. Ties in `find_current_index` resolve to the later point. Aggregation windows that cross an end re-read the
    boundary point. The `avg` divides by the window size, not the non-null count. The Go tests pin all of these.
-3. **2026-12-23 10:12, random-walk state is keyed by metric name only** (not name + tags) in every Node writer, so same-named
+3. **2026-12-23 ~10:12, random-walk state is keyed by metric name only** (not name + tags) in every Node writer, so same-named
    series share one value. Kept (`internal/walk`), documented.
-4. **2026-12-23 10:03, `--kairosdb` has no implementation in Node** (`live_kairosdb` is undefined). Will be written new, last.
+4. **2026-12-23 ~10:03, `--kairosdb` has no implementation in Node** (`live_kairosdb` is undefined). Will be written new, last.
 5. Tooling: `faketime` is not installed; Node's clock is pinned with a `node -r` shim instead. Node deps are installed in a
    scratch copy outside the repo.
