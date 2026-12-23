@@ -95,3 +95,11 @@ Times before 10:17 were reconstructed from memory and are approximate (marked `~
     `host.docker.internal:9091` (the app itself was fine). Run Prometheus with `--network host` and scrape `localhost:9091`.
 17. 2026-12-23 10:49, **bug found by the real Vertica run**: `internal/sqlfeed/open.go` lacked the blank import of `vertica-sql-go` (my edit silently did not apply
     after gofmt), so `--vertica` failed with `unknown driver "vertica"`. Unit tests used a recording driver and could not see it. Fixed; added `TestEveryDialectDriverIsRegistered`.
+
+## 2026-12-23 local validation (Option A)
+- `dev/local/`: compose stack (Grafana 13.4.1, graphite, prometheus, influxdb 1.8, elasticsearch 7.17, postgres 17 + 6 Go containers),
+  provisioned datasources and a 6-panel dashboard, all panels show live data from the Go image.
+- `dev/local/record.cjs` records a ~93 s captioned tour (headless Chromium, Playwright); output stays local in `dev/local/out/` (git-ignored).
+- Findings: carbon `MAX_CREATES_PER_MINUTE=50` drops the import (fixed in the demo carbon.conf); `--days 3` = 3 passes = about 12 h;
+  Playwright fullPage screenshots blank the canvases.
+- Still not verified against real servers: elasticsearch 2/6, newrelic.

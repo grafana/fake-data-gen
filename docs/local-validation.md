@@ -71,3 +71,7 @@ Ranked by how much of your machine is involved:
 1. Option A (disposable stack, my recommendation) or Option B (your Grafana on :3000)?
 2. Capture method: scripted headless (1), your Chrome via the extension (2), or screen capture (3)?
 3. Should the A/B comparison against the Node image be included?
+
+## Status (2026-12-23)
+Option A was implemented in `dev/local/` (see its README): the stack runs, every panel shows live data from the Go image, and
+`dev/local/record.cjs` produces the demo video (kept local, git-ignored). No A/B comparison with Node was done, as requested.
