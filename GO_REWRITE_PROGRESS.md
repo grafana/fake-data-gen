@@ -1,0 +1,51 @@
+# Go rewrite: progress log
+
+Working log for the `fmc/go-rewrite` branch. Appended to as the work goes. Times are local (CET), dates YYYY-MM-DD.
+The approved plan lives at `~/.claude/plans/let-s-make-a-plan-fluffy-iverson.md`.
+
+## Goal
+
+Replace the Node 22 app with one static Go binary on `gcr.io/distroless/static:nonroot`, keeping the contract
+(`grafana/fake-data-gen` image, `FD_*` env vars, CLI flags) so `grafana/grafana` `docker/blocks` keep working.
+Node code is **not deleted until every backend is ported**.
+
+## Plan (current)
+
+| Phase | Scope | Status |
+|---|---|---|
+| Foundation | clock, walk, dataset (embed), jsnum, netdefault | done |
+| A | graphite (import + live, 0.9 / 1.1) | code + unit tests done, golden capture pending |
+| A | prometheus, influxdb 1.x, opentsdb, grafanaLive, elasticsearch 2/6/7 | pending |
+| A | `main.go` (flags + FD_* env, start.sh equivalent), `Dockerfile.go`, amd64+arm64 build | pending |
+| B | mysql / postgres / mssql, newrelic, vertica, influxdb08, kairosdb (new) | pending, only after A verified |
+| Final | swap Dockerfile, delete Node code, README | pending, only when everything is ported |
+
+Validation: golden tests against the Node app (first choice, 40 min budget), property tests as fallback, plain unit
+tests for helpers always.
+Architectures: CI publishes `linux/amd64,linux/arm64` today and nothing else; the Go image keeps exactly those two.
+Dependencies: standard library only in Phase A (Go 1.27).
+
+## Timeline
+
+- 2026-12-23 ~09:55 plan approved; branch `fmc/go-rewrite` cut from `origin/master`.
+- 2026-12-23 10:15 commit `a429333`: Go module, `clock`, `walk`, `dataset` + embedded `data/`, `jsnum`, `netdefault`, all with unit tests.
+- 2026-12-23 10:17 graphite package written (key builder, `FindCurrentIndex`, `Resolution`, import loop, live feed, TCP sink).
+- 2026-12-23 10:25 graphite unit tests green (`TZ=UTC go test ./...`).
+
+## Findings and edits to the plan
+
+1. **2026-12-23 10:08, Node graphite output is broken today.** `_.template(pattern, {target})` is lodash 3 API. `package.json`
+   allows lodash `^4` (locked at 4.18.1), where that call returns a *function*. The shipped image therefore sends the
+   function's source code as the metric name (confirmed by running the app against a TCP listener), and `--graphite-version 1.1`
+   throws a TypeError on `.replace`. **Decision:** the Go port implements the intended behaviour (substitute the target).
+   For golden captures, a scratch copy of the Node app gets the one-line fix `_.template(p)({target})` so the comparison is
+   meaningful. This is a deliberate behaviour change to report to the user.
+2. **2026-12-23 10:20, original loop quirks kept on purpose** (found while writing tests): the import starts with
+   `direction = -1`, so the first point is written, the index falls off the front, the loop bounces and writes that
+   point again. Ties in `find_current_index` resolve to the later point. Aggregation windows that cross an end re-read the
+   boundary point. The `avg` divides by the window size, not the non-null count. The Go tests pin all of these.
+3. **2026-12-23 10:12, random-walk state is keyed by metric name only** (not name + tags) in every Node writer, so same-named
+   series share one value. Kept (`internal/walk`), documented.
+4. **2026-12-23 10:03, `--kairosdb` has no implementation in Node** (`live_kairosdb` is undefined). Will be written new, last.
+5. Tooling: `faketime` is not installed; Node's clock is pinned with a `node -r` shim instead. Node deps are installed in a
+   scratch copy outside the repo.
