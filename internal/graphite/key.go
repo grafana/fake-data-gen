@@ -69,13 +69,10 @@ func absDur(d time.Duration) time.Duration {
 	return d
 }
 
-// ServerName formats "server_001" style names (zero-padded to 3 digits).
-func serverName(i int) string {
-	s := strconv.Itoa(i)
-	return "server_" + "000"[:max(0, 3-len(s))] + s
-}
+// serverName formats "server_001" style names (zero-padded to 3 digits).
+func serverName(i int) string { return "server_" + paddedIndex(i) }
 
-// randomWalkServer formats the "000".."002" suffix used by the tagged random-walk series.
+// paddedIndex zero-pads i to 3 digits, as in the server tag of the tagged random-walk series.
 func paddedIndex(i int) string {
 	s := strconv.Itoa(i)
 	return "000"[:max(0, 3-len(s))] + s
