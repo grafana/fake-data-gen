@@ -1,0 +1,72 @@
+# Disposable demo stack: fake-data-gen (Go image) feeding real backends, shown in a Grafana of its own.
+#   docker compose -f dev/local/compose.yaml up -d --build      # Grafana at http://localhost:3100 (anonymous Admin)
+#   docker compose -f dev/local/compose.yaml down -v            # remove everything, including volumes
+# Everything lives in the "fdg-local" project and on its own network; nothing else on the machine is touched.
+name: fdg-local
+
+x-fdg: &fdg
+  build: { context: ../.., dockerfile: Dockerfile }
+  image: fake-data-gen:local
+  restart: unless-stopped
+
+services:
+  grafana:
+    image: grafana/grafana:13.4.1
+    ports: ["127.0.0.1:3100:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/fake-data-gen.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+  # --- backends ---------------------------------------------------------
+  graphite:
+    image: graphiteapp/graphite-statsd:latest
+    ports: ["127.0.0.1:3180:80"]
+    volumes:
+      # 3 days of imported history needs a retention longer than the image default
+      - ./graphite/storage-schemas.conf:/opt/graphite/conf/storage-schemas.conf:ro
+      # the stock carbon creates at most 50 new metric files per minute and silently drops the rest, which loses most of
+      # the one-shot --import (168 series written within seconds); lift the limit
+      - ./graphite/carbon.conf:/opt/graphite/conf/carbon.conf:ro
+  prometheus:
+    image: prom/prometheus:latest
+    ports: ["127.0.0.1:3190:9090"]
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+  influxdb:
+    image: influxdb:1.8
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.28
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: grafana, POSTGRES_PASSWORD: password, POSTGRES_DB: grafana }
+
+  # --- fake-data-gen, one container per datasource -----------------------
+  fdg-graphite:
+    <<: *fdg
+    environment: { FD_DATASOURCE: graphite, FD_SERVER: graphite, FD_PORT: "2003", FD_GRAPHITE_VERSION: "0.9" }
+  fdg-graphite-tagged:
+    <<: *fdg
+    environment: { FD_DATASOURCE: graphite, FD_SERVER: graphite, FD_PORT: "2003", FD_GRAPHITE_VERSION: "1.1" }
+  fdg-prom:
+    <<: *fdg
+    command: ["--prom"]
+  fdg-influxdb:
+    <<: *fdg
+    environment: { FD_DATASOURCE: influxdb, FD_SERVER: influxdb, FD_PORT: "8086" }
+  fdg-elasticsearch:
+    <<: *fdg
+    environment: { FD_DATASOURCE: elasticsearch7, FD_SERVER: elasticsearch, FD_PORT: "9200" }
+  fdg-postgres:
+    <<: *fdg
+    environment: { FD_DATASOURCE: postgres, FD_SERVER: postgres, FD_PORT: "5432" }
