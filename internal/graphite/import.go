@@ -1,6 +1,7 @@
 package graphite
 
 import (
+	"context"
 	"time"
 
 	"github.com/grafana/fake-data-gen/internal/clock"
@@ -47,9 +48,12 @@ func Resolution(retention []int, now, date time.Time) int {
 //
 // The Node version stopped after `days` passes over the recording instead of after `days` days of timestamps,
 // so --days 3 produced about 12 h of history. Here the loop ends once the written timestamps are `days` days old.
-func Import(emit Emitter, files []dataset.File, version string, days float64, clk clock.Clock) {
+//
+// It returns ctx.Err() when ctx is cancelled before the import is complete.
+func Import(ctx context.Context, emit Emitter, files []dataset.File, version string, days float64, clk clock.Clock) error {
 	horizon := time.Duration(days * 24 * float64(time.Hour))
-	importWith(emit, files, version, clk, func(loops int, elapsed time.Duration) bool { return elapsed >= horizon })
+	importWith(emit, files, version, clk, func(loops int, elapsed time.Duration) bool { return elapsed >= horizon || ctx.Err() != nil })
+	return ctx.Err()
 }
 
 // importWith is the import loop. stop is asked before every step with the number of bounces so far and how far back

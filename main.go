@@ -217,15 +217,17 @@ func runGraphite(ctx context.Context, o config.Options, days float64) error {
 	if err != nil {
 		return err
 	}
-	sink := graphite.NewSink(o.Server + ":" + portOr(o.Port, "2003"))
+	sink := graphite.NewSink(ctx, o.Server+":"+portOr(o.Port, "2003"))
 	defer sink.Close()
-	if err := sink.WaitReady(ctx); err != nil {
+	if err := sink.WaitReady(); err != nil {
 		return err
 	}
 
 	if o.Import {
 		log.Printf("importing %v days of data", days)
-		graphite.Import(sink.Emit, files, o.GraphiteVersion, days, clock.Real{})
+		if err := graphite.Import(ctx, sink.EmitWait, files, o.GraphiteVersion, days, clock.Real{}); err != nil {
+			return err
+		}
 		sink.Flush()
 		log.Println("Importing done")
 	}

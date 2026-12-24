@@ -442,10 +442,10 @@ func TestSinkWritesPlaintext(t *testing.T) {
 		got <- lines
 	}()
 
-	s := NewSink(ln.Addr().String())
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := s.WaitReady(ctx); err != nil {
+	s := NewSink(ctx, ln.Addr().String())
+	if err := s.WaitReady(); err != nil {
 		t.Fatal(err)
 	}
 	s.Emit(Line{"a.b", 1.5, 100})
@@ -470,11 +470,11 @@ func TestSinkWaitReadyRetriesUntilListening(t *testing.T) {
 	addr := ln.Addr().String()
 	ln.Close() // nothing listening yet
 
-	s := NewSink(addr)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	s := NewSink(ctx, addr)
 	done := make(chan error, 1)
-	go func() { done <- s.WaitReady(ctx) }()
+	go func() { done <- s.WaitReady() }()
 
 	time.Sleep(1500 * time.Millisecond)
 	ln2, err := net.Listen("tcp", addr)
@@ -500,7 +500,7 @@ func TestImportReachesBackRequestedDays(t *testing.T) {
 	f := fileWith(10, "sum", []int{10, 10, 10}, dataset.Series{Target: "a", Datapoints: pts})
 	for _, days := range []float64{0.01, 0.5, 1} {
 		var c collector
-		Import(c.emit, []dataset.File{f}, "0.9", days, importClock())
+		_ = Import(context.Background(), c.emit, []dataset.File{f}, "0.9", days, importClock())
 		now := importClock().T.Unix()
 		oldest := c.lines[len(c.lines)-1].Ts
 		want := now - int64(days*86400)
@@ -518,7 +518,7 @@ func TestImportAllNullAggregationTerminates(t *testing.T) {
 	base := utc(2014, 1, 1, 0, 0, 0).Unix()
 	pts := []dataset.Point{nullPt(base), nullPt(base + 10), nullPt(base + 20)}
 	var c collector
-	Import(c.emit, []dataset.File{fileWith(10, "avg", []int{60, 60, 60}, dataset.Series{Target: "a", Datapoints: pts})}, "0.9", 0.01, importClock())
+	_ = Import(context.Background(), c.emit, []dataset.File{fileWith(10, "avg", []int{60, 60, 60}, dataset.Series{Target: "a", Datapoints: pts})}, "0.9", 0.01, importClock())
 	if len(c.lines) != 0 {
 		t.Fatalf("all-null series must write nothing, got %d lines", len(c.lines))
 	}
