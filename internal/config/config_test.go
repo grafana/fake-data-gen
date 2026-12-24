@@ -1,8 +1,11 @@
 package config
 
 import (
+	"bytes"
 	"errors"
+	"flag"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -122,5 +125,47 @@ func TestArgsFromEnvNewRelicAddsCredentials(t *testing.T) {
 func TestArgsFromEnvGatewayFailure(t *testing.T) {
 	if _, err := ArgsFromEnv(env(nil), gw("", errors.New("no route"))); err == nil {
 		t.Fatal("expected error when no server and no gateway")
+	}
+}
+
+func TestArgsFromEnvNoGatewayIsFineWhenServerIsUnused(t *testing.T) {
+	for _, ds := range []string{"prom", "grafanaLive", "influxdb08", "newrelic"} {
+		args, err := ArgsFromEnv(env(map[string]string{"FD_DATASOURCE": ds}), gw("", errors.New("no route")))
+		if err != nil {
+			t.Errorf("%s: %v", ds, err)
+			continue
+		}
+		if _, err := Parse(args); err != nil {
+			t.Errorf("%s: generated args must parse: %v", ds, err)
+		}
+	}
+}
+
+func TestRedactArgsHidesOnlyTheAPIKey(t *testing.T) {
+	args, err := ArgsFromEnv(env(map[string]string{"FD_DATASOURCE": "newrelic", "FD_SERVER": "x", "FD_NR_API_KEY": "dummy-key", "FD_NR_ACCOUNT_ID": "42"}), gw("", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(RedactArgs(args), " ")
+	if strings.Contains(got, "dummy-key") || !strings.HasSuffix(got, "--apiKey <redacted> --accountId 42") {
+		t.Fatalf("got %q", got)
+	}
+	if !strings.Contains(strings.Join(args, " "), "dummy-key") {
+		t.Fatal("RedactArgs must not modify its input")
+	}
+}
+
+func TestHelp(t *testing.T) {
+	for _, a := range []string{"-h", "--help"} {
+		if _, err := Parse([]string{a}); !errors.Is(err, flag.ErrHelp) {
+			t.Errorf("%s: err = %v", a, err)
+		}
+	}
+	var buf bytes.Buffer
+	Usage(&buf)
+	for _, want := range []string{"-g, --graphite ", "--graphite-version <value>", "--elasticsearch7", "-V, --version", "-h, --help"} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("usage lacks %q:\n%s", want, buf.String())
+		}
 	}
 }

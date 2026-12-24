@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 )
 
 // Options are the parsed flags. Flag names match the Node app exactly.
@@ -40,51 +41,76 @@ type Options struct {
 	ShowVersion bool
 }
 
-// Parse parses args (without the program name).
+// newFlagSet registers every flag on o and returns the set with one help line per flag.
+func newFlagSet(o *Options) (*flag.FlagSet, []string) {
+	fs := flag.NewFlagSet("fake-data-gen", flag.ContinueOnError)
+	fs.SetOutput(io.Discard) // errors are returned, and Usage prints the help
+
+	var help []string
+	describe := func(long, short, value, usage string) {
+		name := "    --" + long + value
+		if short != "" {
+			name = "-" + short + ", --" + long + value
+		}
+		help = append(help, fmt.Sprintf("  %-32s %s", name, usage))
+	}
+	b := func(p *bool, long, short, usage string) {
+		fs.BoolVar(p, long, false, usage)
+		if short != "" {
+			fs.BoolVar(p, short, false, usage)
+		}
+		describe(long, short, "", usage)
+	}
+	s := func(p *string, long, short, usage string) {
+		fs.StringVar(p, long, "", usage)
+		if short != "" {
+			fs.StringVar(p, short, "", usage)
+		}
+		describe(long, short, " <value>", usage)
+	}
+	b(&o.Graphite, "graphite", "g", "feed graphite (needs --live and/or --import)")
+	s(&o.GraphiteVersion, "graphite-version", "", "graphite version; 1.1 writes tagged series")
+	b(&o.Import, "import", "i", "import history (graphite only, needs --days)")
+	b(&o.Live, "live", "l", "feed live data (graphite only)")
+	s(&o.Server, "server", "s", "host to write to (default localhost)")
+	s(&o.Port, "port", "p", "port to write to (default depends on the datasource)")
+	s(&o.Days, "days", "d", "number of days to import")
+	b(&o.OpenTSDB, "opentsdb", "o", "feed OpenTSDB (always port 4242)")
+	b(&o.InfluxDB, "influxdb", "", "feed InfluxDB")
+	b(&o.InfluxDB08, "influxdb08", "", "feed InfluxDB 0.8")
+	b(&o.KairosDB, "kairosdb", "", "not supported, exits with an error")
+	b(&o.Elasticsearch, "elasticsearch", "", "feed Elasticsearch 2")
+	b(&o.Elasticsearch6, "elasticsearch6", "", "feed Elasticsearch 6")
+	b(&o.Elasticsearch7, "elasticsearch7", "", "feed Elasticsearch 7")
+	b(&o.Prom, "prom", "", "serve Prometheus metrics on :9091")
+	b(&o.MySQL, "mysql", "", "feed MySQL")
+	b(&o.Postgres, "postgres", "", "feed PostgreSQL")
+	b(&o.MSSQL, "mssql", "", "feed Microsoft SQL Server")
+	b(&o.Vertica, "vertica", "", "feed Vertica")
+	b(&o.NewRelic, "newrelic", "", "feed New Relic Insights (needs --apiKey and --accountId)")
+	b(&o.GrafanaLive, "grafanaLive", "", "feed Grafana Live on http://localhost")
+	s(&o.APIKey, "apiKey", "", "New Relic Insights insert key")
+	s(&o.AccountID, "accountId", "", "New Relic account id")
+	b(&o.ShowVersion, "version", "V", "print the version")
+	describe("help", "h", "", "print this help")
+	return fs, help
+}
+
+// Usage writes the list of flags to w.
+func Usage(w io.Writer) {
+	_, help := newFlagSet(&Options{})
+	fmt.Fprintf(w, "Usage: fake-data-gen [flags]\n\nWithout flags the FD_* environment variables are used, see README.md.\n\n%s\n", strings.Join(help, "\n"))
+}
+
+// Parse parses args (without the program name). It returns flag.ErrHelp for -h and --help.
 func Parse(args []string) (Options, error) {
 	var o Options
-	fs := flag.NewFlagSet("fake-data-gen", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-
-	b := func(p *bool, long, short string) {
-		fs.BoolVar(p, long, false, "")
-		if short != "" {
-			fs.BoolVar(p, short, false, "")
-		}
-	}
-	s := func(p *string, long, short string) {
-		fs.StringVar(p, long, "", "")
-		if short != "" {
-			fs.StringVar(p, short, "", "")
-		}
-	}
-	b(&o.Graphite, "graphite", "g")
-	s(&o.GraphiteVersion, "graphite-version", "")
-	b(&o.Import, "import", "i")
-	b(&o.Live, "live", "l")
-	s(&o.Server, "server", "s")
-	s(&o.Port, "port", "p")
-	s(&o.Days, "days", "d")
-	b(&o.OpenTSDB, "opentsdb", "o")
-	b(&o.InfluxDB, "influxdb", "")
-	b(&o.InfluxDB08, "influxdb08", "")
-	b(&o.KairosDB, "kairosdb", "")
-	b(&o.Elasticsearch, "elasticsearch", "")
-	b(&o.Elasticsearch6, "elasticsearch6", "")
-	b(&o.Elasticsearch7, "elasticsearch7", "")
-	b(&o.Prom, "prom", "")
-	b(&o.MySQL, "mysql", "")
-	b(&o.Postgres, "postgres", "")
-	b(&o.MSSQL, "mssql", "")
-	b(&o.Vertica, "vertica", "")
-	b(&o.NewRelic, "newrelic", "")
-	b(&o.GrafanaLive, "grafanaLive", "")
-	s(&o.APIKey, "apiKey", "")
-	s(&o.AccountID, "accountId", "")
-	b(&o.ShowVersion, "version", "V")
-
+	fs, _ := newFlagSet(&o)
 	if err := fs.Parse(args); err != nil {
-		return o, err
+		if errors.Is(err, flag.ErrHelp) {
+			return o, err
+		}
+		return o, fmt.Errorf("%w (see --help)", err)
 	}
 	if fs.NArg() > 0 {
 		return o, fmt.Errorf("unexpected argument %q", fs.Arg(0))
@@ -109,6 +135,9 @@ func (o Options) DaysValue() (float64, error) {
 	return d, nil
 }
 
+// ignoresServer lists the datasources that never use --server, so they also run on a network without a default route.
+var ignoresServer = map[string]bool{"prom": true, "grafanaLive": true, "influxdb08": true, "newrelic": true}
+
 // ArgsFromEnv builds the argument list start.sh used to build from FD_* variables:
 //
 //	--<FD_DATASOURCE> --server <FD_SERVER> --port <FD_PORT> --live --import --days 3 --graphite-version <FD_GRAPHITE_VERSION>
@@ -121,19 +150,34 @@ func ArgsFromEnv(getenv func(string) string, gateway func() (string, error)) ([]
 		}
 		return d
 	}
+	ds := def("FD_DATASOURCE", "graphite")
 	server := getenv("FD_SERVER")
 	if server == "" {
 		gw, err := gateway()
-		if err != nil {
+		switch {
+		case err == nil:
+			server = gw
+		case ignoresServer[ds]:
+			server = "localhost"
+		default:
 			return nil, fmt.Errorf("FD_SERVER not set and the default gateway is unknown: %w", err)
 		}
-		server = gw
 	}
-	ds := def("FD_DATASOURCE", "graphite")
 	args := []string{"--" + ds, "--server", server, "--port", def("FD_PORT", "2003"),
 		"--live", "--import", "--days", "3", "--graphite-version", def("FD_GRAPHITE_VERSION", "0.9")}
 	if ds == "newrelic" {
 		args = append(args, "--apiKey", getenv("FD_NR_API_KEY"), "--accountId", getenv("FD_NR_ACCOUNT_ID"))
 	}
 	return args, nil
+}
+
+// RedactArgs returns a copy of args that is safe to log: the --apiKey value is replaced.
+func RedactArgs(args []string) []string {
+	out := append([]string(nil), args...)
+	for i := 1; i < len(out); i++ {
+		if out[i-1] == "--apiKey" && out[i] != "" {
+			out[i] = "<redacted>"
+		}
+	}
+	return out
 }

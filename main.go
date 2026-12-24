@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log"
 	"math/rand/v2"
@@ -58,9 +59,13 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		log.Printf("no arguments given, using environment: %s", strings.Join(args, " "))
+		log.Printf("no arguments given, using environment: %s", strings.Join(config.RedactArgs(args), " "))
 	}
 	opts, err := config.Parse(args)
+	if errors.Is(err, flag.ErrHelp) {
+		config.Usage(os.Stdout)
+		return nil
+	}
 	if err != nil {
 		return err
 	}
