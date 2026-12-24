@@ -24,6 +24,8 @@ jobs:
         uses: grafana/shared-workflows/actions/docker-build-push-image@317d86931c8deacf670ceed195a81acebce14033 # docker-build-push-image/v1.0
         with:
           context: .
+          build-args: |-
+            VERSION=${{ github.sha }}
           platforms: linux/amd64,linux/arm64
           push: true
           dockerhub-repository: grafana/fake-data-gen
