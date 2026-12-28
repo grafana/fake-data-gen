@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"math/rand/v2"
 	"net/http"
 	"time"
@@ -120,6 +121,7 @@ func (f *Feed) post(ctx context.Context, path string, body any) error {
 
 // Run writes every Interval until ctx is cancelled.
 func (f *Feed) Run(ctx context.Context) error {
+	log.Printf("writing to opentsdb at %s every %v", f.cfg.BaseURL, f.cfg.Interval)
 	runner.Every(ctx, f.cfg.Interval, func() {
 		puts, ann := f.Tick()
 		for _, p := range puts {

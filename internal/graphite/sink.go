@@ -42,17 +42,22 @@ func NewSink(ctx context.Context, addr string) *Sink {
 
 // WaitReady blocks until a TCP connection can be made (graphite containers often start after this one).
 func (s *Sink) WaitReady() error {
+	waited := false
 	for {
 		s.mu.Lock()
 		err := s.connectLocked()
 		s.mu.Unlock()
 		if err == nil {
+			if waited { // a clean start stays quiet: several sinks connect at once and the next line already says "importing"
+				log.Printf("connected to graphite at %s", s.Addr)
+			}
 			return nil
 		}
 		if s.ctx.Err() != nil {
 			return s.ctx.Err()
 		}
 		log.Printf("waiting for graphite at %s: %v", s.Addr, err)
+		waited = true
 		select {
 		case <-s.ctx.Done():
 			return s.ctx.Err()

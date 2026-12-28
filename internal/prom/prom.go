@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"math/rand/v2"
 	"net"
 	"net/http"
@@ -166,6 +167,7 @@ func (f *Feed) ServeListener(ctx context.Context, ln net.Listener) error {
 		_ = srv.Shutdown(sctx)
 	}()
 	go runner.Every(ctx, f.Interval, f.Tick)
+	log.Printf("serving /metrics on %s, updating every %v", ln.Addr(), f.Interval)
 	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
 		return err
 	}

@@ -155,6 +155,7 @@ func (f *Feed) push(ctx context.Context, data []map[string]any) {
 
 // Run sends metrics (and occasionally an event) every Interval until ctx is cancelled.
 func (f *Feed) Run(ctx context.Context) error {
+	log.Printf("sending metrics to new relic every %v", f.cfg.Interval)
 	runner.Every(ctx, f.cfg.Interval, func() {
 		metrics := f.Metrics()
 		if f.cfg.Verbose {

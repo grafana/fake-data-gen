@@ -181,6 +181,7 @@ func (f *Feed) Setup(ctx context.Context) error {
 			}
 		}
 		if err == nil {
+			log.Printf("connected to %s, table recreated", f.Dialect.Name)
 			return nil
 		}
 		log.Printf("waiting for %s: %v", f.Dialect.Name, err)
@@ -195,6 +196,7 @@ func (f *Feed) Run(ctx context.Context) error {
 	if err := f.Setup(ctx); err != nil {
 		return err
 	}
+	log.Printf("%s ready, inserting every %v", f.Dialect.Name, f.Interval)
 	runner.Every(ctx, f.Interval, func() {
 		// Node ran sequelize.sync() (CREATE TABLE IF NOT EXISTS) before every insert, which recreates a dropped table.
 		if f.Dialect.RecreateEachTick {

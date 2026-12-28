@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"math/rand/v2"
 	"net/http"
 	"time"
@@ -81,6 +82,7 @@ func (f *Feed) Tick() []Series {
 
 // Run posts every Interval until ctx is cancelled.
 func (f *Feed) Run(ctx context.Context) error {
+	log.Printf("writing to influxdb 0.8 at %s every %v", f.cfg.BaseURL, f.cfg.Interval)
 	runner.Every(ctx, f.cfg.Interval, func() {
 		for _, s := range f.Tick() {
 			// the 0.8 API takes a JSON array of series

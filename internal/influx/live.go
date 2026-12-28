@@ -192,6 +192,7 @@ func (f *Feed) waitReady(ctx context.Context) error {
 		resp, err := f.cfg.Client.Do(req)
 		if err == nil {
 			resp.Body.Close()
+			log.Printf("connected to influxdb at %s", f.cfg.BaseURL)
 			return nil
 		}
 		log.Printf("waiting for influxdb at %s: %v", f.cfg.BaseURL, err)
@@ -211,6 +212,8 @@ func (f *Feed) Run(ctx context.Context) error {
 			runner.LogErr(ctx, "influx setup", err)
 		}
 	}
+
+	log.Printf("influxdb ready, writing every %v", f.cfg.Interval)
 
 	// math/rand/v2.Rand is not goroutine safe, so the log loop gets its own generator seeded from the main one.
 	logRng := rand.New(rand.NewPCG(f.cfg.Rng.Uint64(), f.cfg.Rng.Uint64()))
