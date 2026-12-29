@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - id: push-to-dockerhub
+      - id: push-image
         uses: grafana/shared-workflows/actions/docker-build-push-image@317d86931c8deacf670ceed195a81acebce14033 # docker-build-push-image/v1.0
         with:
           context: .
@@ -28,8 +28,7 @@ jobs:
             VERSION=${{ github.sha }}
           platforms: linux/amd64,linux/arm64
           push: true
-          dockerhub-repository: grafana/fake-data-gen
-          registries: dockerhub
+          registries: gar
           tags: |-
             ${{ github.sha }}
             latest
