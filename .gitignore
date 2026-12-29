@@ -25,3 +25,9 @@ build/Release
 node_modules
 
 .vscode
+
+# Go build output
+/fake-data-gen
+
+# demo recordings
+/dev/local/out/

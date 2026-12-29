@@ -1,0 +1,360 @@
+{
+  "uid": "fake-data-gen",
+  "title": "fake-data-gen (Go)",
+  "tags": [
+    "fake-data-gen"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 100,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## fake-data-gen (Go) feeding real backends\nEach panel below is written by one `fake-data-gen` container from the Go image and read back through the real datasource. Graphite shows the **imported history (`--days 3` = 3 days) plus the live edge**; the other backends fill from the moment the stack started (10 s write interval)."
+      }
+    },
+    {
+      "id": 1,
+      "title": "Graphite: requests per backend server (imported history + live)",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "graphite",
+        "uid": "fdg-graphite"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "target": "aliasByNode(apps.backend.*.counters.requests.count, 2)",
+          "datasource": {
+            "type": "graphite",
+            "uid": "fdg-graphite"
+          }
+        }
+      ],
+      "description": "--graphite --import --days 3 --live, graphite version 0.9 names",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "timeFrom": "3d"
+    },
+    {
+      "id": 2,
+      "title": "Graphite 1.1 tagged: random-walk series",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 3,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "graphite",
+        "uid": "fdg-graphite"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "target": "aliasByTags(seriesByTag('name=random-walk.count', 'app=collector', 'dc=us-east-1'), 'server')",
+          "datasource": {
+            "type": "graphite",
+            "uid": "fdg-graphite"
+          }
+        }
+      ],
+      "description": "same feed with --graphite-version 1.1: tagged series",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "timeFrom": "15m"
+    },
+    {
+      "id": 3,
+      "title": "Prometheus: counters_requests rate by server",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fdg-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(counters_requests[1m])",
+          "legendFormat": "{{server}}",
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fdg-prometheus"
+          }
+        }
+      ],
+      "description": "fake-data-gen --prom serves /metrics on :9091, scraped by a real Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "timeFrom": "15m"
+    },
+    {
+      "id": 4,
+      "title": "InfluxDB: logins.count by hostname",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "fdg-influxdb"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawQuery": true,
+          "resultFormat": "time_series",
+          "query": "SELECT mean(\"value\") FROM \"logins.count\" WHERE $timeFilter AND \"source\"='backend' GROUP BY time(10s), \"hostname\" fill(null)",
+          "alias": "$tag_hostname",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "fdg-influxdb"
+          }
+        }
+      ],
+      "description": "line protocol over HTTP into InfluxDB 1.8",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "timeFrom": "15m"
+    },
+    {
+      "id": 5,
+      "title": "Elasticsearch: logins.count by hostname",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "elasticsearch",
+        "uid": "fdg-elasticsearch"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "@metric:\"logins.count\" AND @source:\"backend\"",
+          "metrics": [
+            {
+              "id": "1",
+              "type": "avg",
+              "field": "@value"
+            }
+          ],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "terms",
+              "field": "@hostname",
+              "settings": {
+                "size": "6",
+                "orderBy": "_term",
+                "order": "asc",
+                "min_doc_count": "1"
+              }
+            },
+            {
+              "id": "3",
+              "type": "date_histogram",
+              "field": "@timestamp",
+              "settings": {
+                "interval": "10s",
+                "min_doc_count": "0"
+              }
+            }
+          ],
+          "timeField": "@timestamp",
+          "datasource": {
+            "type": "elasticsearch",
+            "uid": "fdg-elasticsearch"
+          }
+        }
+      ],
+      "description": "templates + documents indexed into Elasticsearch 7.17",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "timeFrom": "15m"
+    },
+    {
+      "id": 6,
+      "title": "Postgres: logins.count by hostname",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "fdg-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT \"createdAt\" AS time, hostname AS metric, value FROM grafana_metric WHERE measurement = 'logins.count' AND source = 'backend' AND $__timeFilter(\"createdAt\") ORDER BY 1",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "fdg-postgres"
+          }
+        }
+      ],
+      "description": "rows inserted into grafana_metric",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "timeFrom": "15m"
+    }
+  ],
+  "editable": true,
+  "graphTooltip": 1
+}
