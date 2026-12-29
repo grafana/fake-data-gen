@@ -11,7 +11,7 @@ x-fdg: &fdg
 
 services:
   grafana:
-    image: grafana/grafana:13.4.1
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     ports: ["127.0.0.1:3100:3000"]
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
@@ -27,7 +27,7 @@ services:
 
   # --- backends ---------------------------------------------------------
   graphite:
-    image: graphiteapp/graphite-statsd:latest
+    image: graphiteapp/graphite-statsd:latest@sha256:2d61228771119ddaee2f62d65739d3b5e903de36666e899703e47be1def571fe
     ports: ["127.0.0.1:3180:80"]
     volumes:
       # 3 days of imported history needs a retention longer than the image default
@@ -36,11 +36,11 @@ services:
       # the one-shot --import (168 series written within seconds); lift the limit
       - ./graphite/carbon.conf:/opt/graphite/conf/carbon.conf:ro
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:latest@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     ports: ["127.0.0.1:3190:9090"]
     volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
   influxdb:
-    image: influxdb:1.8
+    image: influxdb:1.8@sha256:299ebda2c7e308dbef42e26ac9b8fd1d9b3bcb8a0aee80c6509aa0219c1d0290
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:7.17.28
     environment:
@@ -48,7 +48,7 @@ services:
       xpack.security.enabled: "false"
       ES_JAVA_OPTS: -Xms512m -Xmx512m
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     environment: { POSTGRES_USER: grafana, POSTGRES_PASSWORD: password, POSTGRES_DB: grafana }
 
   # --- fake-data-gen, one container per datasource -----------------------
